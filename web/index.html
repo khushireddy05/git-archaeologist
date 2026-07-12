@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>🕵️ Git Archaeologist</title>
+<title>🕵️ GIT Archaeologist</title>
 <style>
   :root {
     --bg:#0e1116; --panel:#161b22; --line:#232a34; --ink:#e6edf3; --dim:#8b949e;
@@ -62,7 +62,7 @@
 </head>
 <body>
   <header>
-    <h1>🕵️ Git Archaeologist</h1>
+    <h1>🕵️ GIT Archaeologist</h1>
     <p>Find the commit that introduced a bug — verified by real test runs, not guessed.</p>
   </header>
 
@@ -110,14 +110,14 @@
     </div>
   </div>
 
-  <footer data-owner>© 2026 Khushi Reddy Macha · Git Archaeologist</footer>
+  <footer data-owner>© 2026 Khushi Reddy Macha · GIT Archaeologist</footer>
 
 <script>
 // Copyright guard: re-inserts / restores the footer if it's removed or edited
 // in the live page. (Note: the static HTML above is the source of record; this
 // only protects the running page from DOM tampering.)
 (function(){
-  const NAME = '© 2026 Khushi Reddy Macha · Git Archaeologist';
+  const NAME = '© 2026 Khushi Reddy Macha · GIT Archaeologist';
   function ensure(){
     let f = document.querySelector('footer[data-owner]');
     if(!f){ f = document.createElement('footer'); f.setAttribute('data-owner',''); document.body.appendChild(f); }

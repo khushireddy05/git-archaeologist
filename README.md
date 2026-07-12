@@ -1,12 +1,12 @@
 <div align="center">
 
-# 🕵️ Git Archaeologist
+# 🕵️ GIT Archaeologist
 
 ### Find the commit that introduced a bug — then explain it and open the fix.
 
 *Guided `git bisect` with an LLM layer. The AI proposes; the test runs decide.*
 
-<img src="docs/preview.svg" alt="Git Archaeologist — detective board UI" width="820" />
+<img src="docs/preview.svg" alt="GIT Archaeologist — detective board UI" width="820" />
 
 </div>
 
@@ -29,7 +29,7 @@ a one-click **revert PR**.
 ## Why it's interesting
 
 `git bisect` already finds the bad commit — but it's blind (every commit is
-equally suspicious) and it never tells you *why*. Git Archaeologist adds a brain
+equally suspicious) and it never tells you *why*. GIT Archaeologist adds a brain
 in two places, without ever letting the model be wrong:
 
 - 🧠 **Smarter search** — the LLM reads the diffs and prioritises suspicious
