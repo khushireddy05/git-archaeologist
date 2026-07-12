@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>🕵️ Git Archaeologist</title>
+<style>
+  :root {
+    --bg:#0e1116; --panel:#161b22; --line:#232a34; --ink:#e6edf3; --dim:#8b949e;
+    --good:#2ea043; --bad:#f85149; --accent:#d29922; --blue:#388bfd;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;
+         background:var(--bg); color:var(--ink);
+         height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+  header { padding:16px 20px; border-bottom:1px solid var(--line); flex:0 0 auto; }
+  header h1 { margin:0; font-size:18px; }
+  header p { margin:2px 0 0; color:var(--dim); font-size:12px; }
+  .grid { display:grid; grid-template-columns:260px 1fr 340px; gap:1px; background:var(--line);
+          flex:1 1 auto; min-height:0; }
+  .col { background:var(--bg); padding:18px; overflow:auto; }
+  h2 { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--dim);
+       margin:0 0 12px; position:sticky; top:0; background:var(--bg); z-index:2;
+       padding:2px 0 10px; }
+  label { display:block; font-size:12px; color:var(--dim); margin:12px 0 4px; }
+  input, select { width:100%; padding:8px 10px; background:var(--panel); border:1px solid var(--line);
+          border-radius:8px; color:var(--ink); font:inherit; }
+  .hint { font-size:11px; color:var(--dim); margin-top:6px; }
+  button { margin-top:16px; width:100%; padding:10px; border:0; border-radius:8px;
+           background:var(--accent); color:#20160a; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  /* timeline */
+  .timeline { display:flex; flex-wrap:wrap; gap:14px; align-items:center; margin-bottom:20px; }
+  .node { display:flex; flex-direction:column; align-items:center; gap:6px; position:relative; }
+  .dot { width:26px; height:26px; border-radius:50%; background:var(--panel);
+         border:2px solid var(--line); transition:.25s; }
+  .dot.good { background:var(--good); border-color:var(--good); }
+  .dot.bad  { background:var(--bad);  border-color:var(--bad); }
+  .dot.culprit { box-shadow:0 0 0 4px rgba(248,81,73,.25); animation:pulse 1.2s infinite; }
+  @keyframes pulse { 0%,100%{box-shadow:0 0 0 4px rgba(248,81,73,.25)} 50%{box-shadow:0 0 0 9px rgba(248,81,73,0)} }
+  .node small { font:11px monospace; color:var(--dim); }
+  .feed { font:12.5px/1.7 monospace; }
+  .feed div { color:var(--dim); }
+  .feed .bad  { color:var(--bad); }
+  .feed .good { color:var(--good); }
+  /* verdict */
+  .card { display:none; }
+  .card.show { display:block; }
+  .badge { display:inline-block; font:12px monospace; padding:2px 8px; border-radius:6px;
+           background:rgba(248,81,73,.12); color:var(--bad); }
+  .meta { color:var(--dim); font-size:12px; margin:6px 0 14px; }
+  pre { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px;
+        overflow:auto; font:12px/1.5 monospace; white-space:pre; }
+  .diff .add { color:var(--good); } .diff .del { color:var(--bad); }
+  .section { margin-top:14px; } .section b { display:block; margin-bottom:4px; }
+  .openpr { background:var(--good); color:#04140a; }
+  .empty { color:var(--dim); text-align:center; margin-top:40px; }
+  footer { text-align:center; padding:14px; border-top:1px solid var(--line);
+           color:var(--dim); font-size:12px; flex:0 0 auto; }
+  footer a { color:var(--dim); }
+</style>
+</head>
+<body>
+  <header>
+    <h1>🕵️ Git Archaeologist</h1>
+    <p>Find the commit that introduced a bug — verified by real test runs, not guessed.</p>
+  </header>
+
+  <div class="grid">
+    <!-- INPUTS -->
+    <div class="col">
+      <h2>Inputs</h2>
+      <label>GitHub / repo path</label>
+      <input id="repo" placeholder="leave blank → built-in demo" />
+      <label>Failing test command</label>
+      <input id="test" placeholder="e.g. pytest tests/x" />
+      <label>Known-good commit</label>
+      <input id="good" placeholder="a ref where it worked" />
+      <label>Explainer</label>
+      <select id="explainer">
+        <option value="auto">auto (Claude if key set)</option>
+        <option value="mock">mock (free)</option>
+        <option value="claude">claude</option>
+      </select>
+      <p class="hint">Blank inputs run the built-in demo (a repo with a planted bug), free.</p>
+      <button id="run">🔍 Investigate</button>
+    </div>
+
+    <!-- INVESTIGATION -->
+    <div class="col">
+      <h2>Investigation</h2>
+      <div class="timeline" id="timeline"></div>
+      <div class="feed" id="feed"><div class="empty">Press Investigate to start.</div></div>
+    </div>
+
+    <!-- VERDICT -->
+    <div class="col">
+      <h2>Verdict</h2>
+      <div class="card" id="card">
+        <span class="badge" id="v-sha"></span>
+        <h3 id="v-msg" style="margin:10px 0 0;"></h3>
+        <div class="meta" id="v-meta"></div>
+        <div class="section"><b>🧠 Why <span id="v-explainer" style="color:var(--dim);font-weight:400"></span></b>
+          <div id="v-why"></div></div>
+        <div class="section"><b>💡 Suggested fix</b><div id="v-fix"></div></div>
+        <div class="section"><b>Diff</b><pre class="diff" id="v-diff"></pre></div>
+        <button class="openpr" id="openpr">↗ Open PR with this fix</button>
+      </div>
+      <div class="empty" id="v-empty">No culprit yet.</div>
+    </div>
+  </div>
+
+  <footer data-owner>© 2026 Khushi Reddy Macha · Git Archaeologist</footer>
+
+<script>
+// Copyright guard: re-inserts / restores the footer if it's removed or edited
+// in the live page. (Note: the static HTML above is the source of record; this
+// only protects the running page from DOM tampering.)
+(function(){
+  const NAME = '© 2026 Khushi Reddy Macha · Git Archaeologist';
+  function ensure(){
+    let f = document.querySelector('footer[data-owner]');
+    if(!f){ f = document.createElement('footer'); f.setAttribute('data-owner',''); document.body.appendChild(f); }
+    if(f.textContent !== NAME) f.textContent = NAME;
+  }
+  ensure();
+  new MutationObserver(ensure).observe(document.body, {childList:true, subtree:true, characterData:true});
+})();
+
+const $ = s => document.querySelector(s);
+const feed = $('#feed'), timeline = $('#timeline');
+let es, dots = {};
+
+function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+function addFeed(html, cls){ const d=document.createElement('div'); if(cls)d.className=cls; d.innerHTML=html; feed.appendChild(d); feed.scrollTop=feed.scrollHeight; }
+function colorDiff(diff){
+  return esc(diff).split('\n').map(l=>{
+    if(l.startsWith('+')&&!l.startsWith('+++')) return '<span class="add">'+l+'</span>';
+    if(l.startsWith('-')&&!l.startsWith('---')) return '<span class="del">'+l+'</span>';
+    return l;
+  }).join('\n');
+}
+
+function run(){
+  const p = new URLSearchParams();
+  ['repo','test','good'].forEach(id=>{ const v=$('#'+id).value.trim(); if(v)p.set(id,v); });
+  p.set('explainer', $('#explainer').value);
+  feed.innerHTML=''; timeline.innerHTML=''; dots={};
+  $('#card').classList.remove('show'); $('#v-empty').style.display='block';
+  $('#run').disabled=true;
+  if(es) es.close();
+  es = new EventSource('/api/run?'+p.toString());
+
+  es.addEventListener('log', e=> addFeed(esc(JSON.parse(e.data).msg)) );
+
+  es.addEventListener('init', e=>{
+    const d = JSON.parse(e.data);
+    const mk = (sha,msg,extra='')=>{
+      const n=document.createElement('div'); n.className='node';
+      n.innerHTML=`<div class="dot ${extra}" id="dot-${sha}"></div><small>${sha}</small>`;
+      n.title = msg||''; timeline.appendChild(n); dots[sha]=n;
+    };
+    mk(d.good,'known good','good');
+    d.commits.forEach(c=> mk(c.sha, c.msg));
+    addFeed(`Range: ${d.commits.length} commits between <b>${d.good}</b> and <b>${d.bad}</b>`);
+  });
+
+  es.addEventListener('test', e=>{
+    const d = JSON.parse(e.data);
+    const dot = document.getElementById('dot-'+d.sha);
+    if(dot){ dot.classList.remove('good','bad'); dot.classList.add(d.verdict); }
+    const sym = d.verdict==='bad'?'✗ BUG PRESENT':d.verdict==='good'?'✓ clean':'– skip';
+    addFeed(`↳ <b>${d.sha}</b> ${sym} <span style="color:var(--dim)">(${d.remaining} left)</span>`, d.verdict);
+  });
+
+  es.addEventListener('culprit', e=>{
+    const d = JSON.parse(e.data);
+    const dot = document.getElementById('dot-'+d.sha); if(dot) dot.classList.add('culprit');
+    $('#v-sha').textContent = d.sha;
+    $('#v-msg').textContent = d.message;
+    $('#v-meta').textContent = `${d.author} · ${d.date}`;
+    $('#v-explainer').textContent = '('+d.explainer+')';
+    $('#v-why').textContent = d.explanation;
+    $('#v-fix').textContent = d.fix || '—';
+    $('#v-diff').innerHTML = colorDiff(d.diff);
+    window._culprit = d;
+    $('#v-empty').style.display='none'; $('#card').classList.add('show');
+    addFeed(`✅ Culprit: <b>${d.sha}</b>`, 'bad');
+    es.close(); $('#run').disabled=false;
+  });
+
+  es.addEventListener('error', e=>{
+    let msg='connection closed'; try{ msg=JSON.parse(e.data).msg; }catch(_){}
+    if(e.data) addFeed('⚠️ '+esc(msg), 'bad');
+    es.close(); $('#run').disabled=false;
+  });
+}
+
+$('#run').addEventListener('click', run);
+$('#openpr').addEventListener('click', async ()=>{
+  const c = window._culprit; if(!c) return;
+  const btn = $('#openpr'); btn.disabled=true; btn.textContent='Preparing…';
+  try {
+    const p = new URLSearchParams({repo:c.repo, sha:c.full_sha, mode:'mock'});
+    const d = await (await fetch('/api/openpr?'+p)).json();
+    if(d.error){ alert('⚠️ '+d.error); return; }
+    alert(`PR prepared (${d.mode}) ✅\n\n`+
+          `branch:  ${d.branch}\nbase:    ${d.base}\ntitle:   ${d.title}\n`+
+          `files:   ${(d.files||[]).join(', ')}\n\n${d.note||('opened: '+d.opened)}`);
+  } finally { btn.disabled=false; btn.textContent='↗ Open PR with this fix'; }
+});
+</script>
+</body>
+</html>
